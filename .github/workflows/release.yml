@@ -1,0 +1,19 @@
+name: Prepare software release
+on:
+    workflow_dispatch:
+        inputs:
+            publish:
+                type: boolean
+                default: false
+                description: Create the GitHub release for a merged release PR
+permissions:
+    contents: write
+    pull-requests: write
+jobs:
+    release:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: googleapis/release-please-action@v4
+              with:
+                  release-type: node
+                  skip-github-release: ${{ !inputs.publish }}

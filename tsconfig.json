@@ -1,0 +1,9 @@
+{
+    "extends": "./tsconfig.base.json",
+    "compilerOptions": {
+        "noEmit": true,
+        "types": ["node"],
+        "allowImportingTsExtensions": true
+    },
+    "include": ["apps/api/src", "packages/*/src", "scripts/*.ts", "tests", "drizzle.config.ts"]
+}

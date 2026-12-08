@@ -1,0 +1,37 @@
+---
+import { languages } from "../lib/client";
+const { path = "regions?limit=3" } = Astro.props;
+---
+
+<div class="panel snippets" data-path={path}>
+    <div class="tabs" aria-label="Example language">
+        {languages.map((l, i) => (
+            <button type="button" data-lang={l} aria-pressed={i === 0}>
+                {l}
+            </button>
+        ))}
+    </div>
+    <pre class="code" aria-live="polite"></pre>
+    <button class="minor" data-copy type="button">
+        Copy code
+    </button>
+</div>
+<script>
+    import { apiBase, snippet, copy, type Language } from "../lib/client";
+    for (const el of document.querySelectorAll<HTMLElement>(".snippets")) {
+        const pre = el.querySelector("pre")!;
+        const btn = el.querySelector<HTMLButtonElement>("[data-copy]")!;
+        const url = new URL(apiBase + "/" + el.dataset.path, location.origin).href;
+        function select(lang: Language) {
+            pre.textContent = snippet(url, lang);
+            el.querySelectorAll<HTMLButtonElement>("[data-lang]").forEach((b) =>
+                b.setAttribute("aria-pressed", String(b.dataset.lang === lang)),
+            );
+        }
+        el.querySelectorAll<HTMLButtonElement>("[data-lang]").forEach(
+            (b) => (b.onclick = () => select(b.dataset.lang as Language)),
+        );
+        btn.onclick = () => copy(pre.textContent ?? "", btn);
+        select("cURL");
+    }
+</script>

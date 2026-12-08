@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.astro/
+.tooling/
+.env
+*.log
+coverage/
+data/active.json
+data/raw/*
+data/snapshots/*
+data/processed/*
+data/metadata/*
+!.gitkeep

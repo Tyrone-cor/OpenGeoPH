@@ -1,0 +1,22 @@
+{
+    "name": "@opengeoph/sdk",
+    "version": "0.1.0",
+    "type": "module",
+    "license": "MIT",
+    "description": "Typed Fetch client for the OpenGeoPH geographic API",
+    "sideEffects": false,
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "import": "./dist/index.js"
+        }
+    },
+    "files": [
+        "dist",
+        "README.md",
+        "LICENSE"
+    ],
+    "scripts": {
+        "build": "tsc -p tsconfig.json"
+    }
+}

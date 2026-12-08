@@ -1,0 +1,78 @@
+---
+import Shell from "../layouts/Shell.astro";
+---
+
+<Shell title="Geographic explorer">
+    <div class="wrap page">
+        <div class="eyebrow">Geographic lookup</div>
+        <h1>Geographic explorer</h1>
+        <p class="lead">
+            Follow the published hierarchy from a region to a barangay. Each selection shows its PSGC code.
+        </p>
+        <div class="panel form" id="levels"></div>
+        <p class="status" id="state" role="status">
+            Loading regions…
+        </p>
+    </div>
+    <script>
+        import { apiUrl } from "../lib/client";
+        type Unit = { code: string; name: string; type: string };
+        const levels = document.querySelector<HTMLElement>("#levels")!,
+            state = document.querySelector<HTMLElement>("#state")!;
+        let generation = 0;
+        async function show(path: string, label: string) {
+            const seq = ++generation;
+            state.textContent = "Loading " + label.toLowerCase() + "…";
+            const result: Unit[] = [];
+            try {
+                let page = 1,
+                    more = true;
+                while (more) {
+                    const res = await fetch(
+                        apiUrl(path, new URLSearchParams({ page: String(page), limit: "100" })),
+                    );
+                    if (seq !== generation) return;
+                    if (!res.ok) throw Error("HTTP " + res.status);
+                    const batch = await res.json();
+                    result.push(...batch.data);
+                    more = Boolean(batch.links.next);
+                    page++;
+                }
+                if (seq !== generation) return;
+                state.textContent = "";
+                if (!result.length) {
+                    state.textContent = "There are no administrative children for this selection.";
+                    return;
+                }
+                const wrap = document.createElement("div"),
+                    title = document.createElement("label"),
+                    sel = document.createElement("select");
+                sel.id = "level-" + seq;
+                title.htmlFor = sel.id;
+                title.textContent = label;
+                sel.add(new Option("Select a location…", ""));
+                for (const u of result)
+                    sel.add(new Option(u.name + " · " + u.type + " · " + u.code, u.code));
+                wrap.append(title, sel);
+                levels.append(wrap);
+                sel.onchange = () => {
+                    generation++;
+                    while (wrap.nextElementSibling) wrap.nextElementSibling.remove();
+                    state.textContent = "";
+                    const unit = result.find((u) => u.code === sel.value);
+                    if (!unit) return;
+                    if (unit.type === "barangay") {
+                        state.textContent = unit.name + " · PSGC " + unit.code;
+                        return;
+                    }
+                    void show("locations/" + unit.code + "/children", "Within " + unit.name);
+                };
+            } catch (e) {
+                if (seq === generation)
+                    state.textContent =
+                        "Unable to load locations. " + (e instanceof Error ? e.message : "");
+            }
+        }
+        void show("regions", "Region");
+    </script>
+</Shell>

@@ -1,0 +1,53 @@
+name: Review a PSGC publication
+on:
+    workflow_dispatch:
+        inputs:
+            version:
+                description: Dataset quarter (YYYY-Qn)
+                required: true
+            source:
+                description: Direct HTTPS PSA publication workbook URL
+                required: true
+            sha256:
+                description: Independently reviewed source digest
+                required: true
+            previous_version:
+                description: Optional earlier quarter for comparison
+            previous_source:
+                description: Direct PSA URL for the earlier workbook
+            previous_sha256:
+                description: Reviewed digest for the earlier workbook
+permissions:
+    contents: read
+jobs:
+    process:
+        runs-on: ubuntu-latest
+        env:
+            VERSION: ${{ inputs.version }}
+            SOURCE: ${{ inputs.source }}
+            SHA256: ${{ inputs.sha256 }}
+            PREVIOUS_VERSION: ${{ inputs.previous_version }}
+            PREVIOUS_SOURCE: ${{ inputs.previous_source }}
+            PREVIOUS_SHA256: ${{ inputs.previous_sha256 }}
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 26.14.0
+            - run: npm install -g pnpm@12.26.0
+            - run: pnpm install --frozen-lockfile
+            - run: node scripts/review-dataset.mjs
+            - uses: actions/upload-artifact@v4
+              with:
+                  name: dataset-review
+                  path: data/metadata/
+            - name: Pack reviewed-source artifacts for operator approval
+              run: |
+                  if node -e "if (!require('./data/snapshots/'+process.env.VERSION+'/metadata.json').downloads) process.exit(1)"; then
+                      tar -czf snapshot.tgz -C data/snapshots "$VERSION"
+                  fi
+            - uses: actions/upload-artifact@v4
+              with:
+                  name: candidate-snapshot
+                  if-no-files-found: ignore
+                  path: snapshot.tgz

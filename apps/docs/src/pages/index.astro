@@ -1,0 +1,193 @@
+---
+import Shell from "../layouts/Shell.astro";
+import Snippets from "../components/Snippets.astro";
+import { apiBase } from "../lib/client";
+const reference = apiBase.replace(/\/api\/v1$/, "") + "/reference/";
+const repo = import.meta.env.PUBLIC_REPOSITORY_URL;
+const stats = [
+    ["region", "Regions"],
+    ["province", "Provinces"],
+    ["city", "Cities"],
+    ["municipality", "Municipalities"],
+    ["barangay", "Barangays"],
+];
+---
+
+<Shell title="Philippine geographic data for developers">
+    <section class="hero">
+        <div class="wrap hero-inner">
+            <div>
+                <div class="eyebrow">Open-source geographic API</div>
+                <h1>
+                    Philippine geographic data, <em>built for developers.</em>
+                </h1>
+                <p class="lead">
+                    One public API for the Philippine administrative geography published by the Philippine
+                    Statistics Authority.
+                </p>
+                <div class="actions">
+                    <a class="btn" href="/guides/getting-started/">
+                        Get started <span aria-hidden="true">→</span>
+                    </a>
+                    <a class="btn alt" href={reference}>
+                        Explore API <span aria-hidden="true">↗</span>
+                    </a>
+                </div>
+            </div>
+            <div class="terminal">
+                <div class="terminal-bar">
+                    <span class="lights" aria-hidden="true">
+                        <i></i>
+                        <i></i>
+                        <i></i>
+                    </span>
+                    <span>opengeoph / request</span>
+                </div>
+                <div class="terminal-body">
+                    <div class="request">
+                        <span class="verb">GET</span> /api/v1/municipalities/1206313000
+                    </div>
+                    <pre class="code" id="preview">Loading geographic record…</pre>
+                </div>
+                <div class="terminal-foot">
+                    <span id="result-status">Request pending</span>
+                    <span>JSON · selected fields</span>
+                </div>
+            </div>
+        </div>
+    </section>
+    <div class="wrap">
+        <section class="stats" aria-label="Current dataset statistics">
+            {stats.map(([type, label]) => (
+                <div class="stat">
+                    <b data-count={type}>—</b>
+                    <span>{label}</span>
+                </div>
+            ))}
+        </section>
+        <section class="section cols">
+            <div>
+                <div class="smallcaps">Quick start</div>
+                <h2>Your first request.</h2>
+                <p>Fetch a list of regions from the API. No account or API key required.</p>
+                <a class="textlink" href="/playground/">
+                    Open the playground →
+                </a>
+            </div>
+            <Snippets />
+        </section>
+        <section class="section">
+            <div class="smallcaps">API capabilities</div>
+            <h2>From regions to barangays.</h2>
+            <div class="features">
+                <div class="feature">
+                    <h3>Search across the hierarchy</h3>
+                    <p>
+                        Find current and historical names, filter by province, and follow parent
+                        relationships.
+                    </p>
+                    <a class="textlink" href="/explorer/">
+                        Explore locations →
+                    </a>
+                </div>
+                <div class="feature">
+                    <h3>Pin a PSGC release</h3>
+                    <p>
+                        Select a quarter to keep addresses reproducible. Download the same source records as
+                        SQLite, CSV or JSON where available.
+                    </p>
+                    <a class="textlink" href="/datasets/">
+                        View datasets →
+                    </a>
+                </div>
+                <div class="feature">
+                    <h3>Run it on your own server</h3>
+                    <p>
+                        Serve indexed SQLite snapshots with Fastify and Caddy. Conditional requests keep
+                        repeated lookups lightweight.
+                    </p>
+                    <a class="textlink" href="/guides/self-hosting/">
+                        Self-hosting guide →
+                    </a>
+                </div>
+            </div>
+        </section>
+        <section class="section cols">
+            <div>
+                <div class="smallcaps">Data provenance</div>
+                <h2>Official source, traceable records.</h2>
+                <p id="edition">Loading active dataset…</p>
+                <a class="textlink" href="/datasets/">
+                    Downloads and dataset changelog →
+                </a>
+            </div>
+            <div>
+                <div class="smallcaps">Open source</div>
+                <h2>Build with OpenGeoPH.</h2>
+                <p>Use the MIT-licensed source, report a data issue, or contribute an improvement.</p>
+                <div class="inline">
+                    <a class="textlink" href="/guides/contributing/">
+                        Contribution guide
+                    </a>
+                    {repo && (
+                        <a class="textlink" href={repo + "/issues"}>
+                            Issue tracker ↗
+                        </a>
+                    )}
+                </div>
+            </div>
+        </section>
+    </div>
+    <script>
+        import { apiUrl } from "../lib/client";
+        const pre = document.querySelector<HTMLPreElement>("#preview")!,
+            status = document.querySelector<HTMLElement>("#result-status")!;
+        async function load() {
+            try {
+                const resp = await fetch(apiUrl("municipalities/1206313000"));
+                if (!resp.ok) throw Error("HTTP " + resp.status);
+                const { data } = await resp.json();
+                pre.replaceChildren(document.createTextNode('{\n  "data": {\n'));
+                const props = ["code", "name", "type", "regionCode", "provinceCode"];
+                props.forEach((k, i) => {
+                    const key = document.createElement("span"),
+                        value = document.createElement("span");
+                    key.className = "key";
+                    value.className = "val";
+                    key.textContent = JSON.stringify(k);
+                    value.textContent = JSON.stringify(data[k]);
+                    pre.append("    ", key, ": ", value, i === props.length - 1 ? "\n" : ",\n");
+                });
+                pre.append("  }\n}");
+                const dot = document.createElement("i");
+                dot.className = "dot";
+                status.replaceChildren(dot, "200 OK");
+            } catch {
+                pre.textContent = "The live response is unavailable.";
+                status.textContent = "API unavailable";
+            }
+        }
+        void load();
+        fetch(apiUrl("metadata"))
+            .then((r) => {
+                if (!r.ok) throw Error();
+                return r.json();
+            })
+            .then(({ data }) => {
+                for (const el of document.querySelectorAll<HTMLElement>("[data-count]")) {
+                    const n = data.counts[el.dataset.count!];
+                    el.textContent = typeof n === "number" ? n.toLocaleString("en-US") : "—";
+                }
+                document.querySelector("#edition")!.textContent =
+                    data.version +
+                    " · Publication date " +
+                    data.publicationDate +
+                    " · Philippine Statistics Authority.";
+            })
+            .catch(
+                () =>
+                    (document.querySelector("#edition")!.textContent =
+                        "Dataset metadata is currently unavailable."),
+            );
+    </script>
+</Shell>

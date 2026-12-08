@@ -1,0 +1,27 @@
+{
+    admin off
+    http_port 8080
+    https_port 8443
+}
+:8090 {
+    bind 127.0.0.1
+    respond /health 200
+}
+{$SITE_ADDRESS::8080} {
+    @api path /api/* /openapi.json /reference /reference/*
+    handle @api {
+        reverse_proxy {$API_UPSTREAM:api:3000}
+    }
+    handle {
+        root * {$DOCS_ROOT:/srv}
+        encode zstd gzip
+        file_server
+    }
+    header X-Content-Type-Options nosniff
+    header Referrer-Policy strict-origin-when-cross-origin
+    handle_errors 404 {
+        root * {$DOCS_ROOT:/srv}
+        rewrite * /404.html
+        file_server
+    }
+}

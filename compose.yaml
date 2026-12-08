@@ -1,0 +1,56 @@
+services:
+    api:
+        build:
+            context: .
+            dockerfile: apps/api/Dockerfile
+        init: true
+        restart: unless-stopped
+        read_only: true
+        security_opt: ["no-new-privileges:true"]
+        cap_drop: [ALL]
+        environment:
+            DATA_DIR: /data
+            TRUST_PROXY: 172.30.16.2
+            LOG_LEVEL: ${LOG_LEVEL:-info}
+            RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-120}
+            RATE_LIMIT_WINDOW: ${RATE_LIMIT_WINDOW:-60000}
+            CORS_ORIGIN: ${CORS_ORIGIN:-*}
+            DEFAULT_PAGE_SIZE: ${DEFAULT_PAGE_SIZE:-25}
+            MAX_PAGE_SIZE: ${MAX_PAGE_SIZE:-500}
+        volumes:
+            - ${DATA_HOST_DIR:-./data}:/data:ro
+        networks: [origin]
+    caddy:
+        build:
+            context: .
+            dockerfile: infrastructure/caddy/Dockerfile
+            args:
+                PUBLIC_API_BASE_URL: /api/v1
+                PUBLIC_REPOSITORY_URL: ${PUBLIC_REPOSITORY_URL:-}
+                PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-}
+        restart: unless-stopped
+        read_only: true
+        security_opt: ["no-new-privileges:true"]
+        cap_drop: [ALL]
+        environment:
+            SITE_ADDRESS: ${SITE_ADDRESS:-:8080}
+        ports:
+            - "${HTTP_PORT:-8080}:8080"
+            - "${HTTPS_PORT:-8443}:8443"
+        depends_on:
+            api:
+                condition: service_healthy
+        volumes:
+            - caddy_data:/data
+            - caddy_config:/config
+        networks:
+            origin:
+                ipv4_address: 172.30.16.2
+networks:
+    origin:
+        ipam:
+            config:
+                - subnet: 172.30.16.0/24
+volumes:
+    caddy_data:
+    caddy_config:

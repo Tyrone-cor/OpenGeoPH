@@ -1,0 +1,66 @@
+---
+import Shell from "../layouts/Shell.astro";
+---
+
+<Shell title="Datasets" section="Datasets">
+    <div class="wrap page">
+        <div class="eyebrow">Data distribution</div>
+        <h1>PSGC datasets</h1>
+        <p class="lead">Inspect the source, checksum and available downloads for each published quarter.</p>
+        <div id="datasets" aria-live="polite">
+            Loading dataset catalog…
+        </div>
+        <p class="section">
+            Geographic data courtesy of the Philippine Statistics Authority. Attribute PSA when using these
+            records.{" "}
+            <a class="textlink" href="/guides/data-sources/">
+                Provenance and terms →
+            </a>
+        </p>
+    </div>
+    <script>
+        import { apiUrl } from "../lib/client";
+        const el = document.querySelector<HTMLElement>("#datasets")!;
+        try {
+            const r = await fetch(apiUrl("datasets"));
+            if (!r.ok) throw Error();
+            const { data } = await r.json();
+            el.replaceChildren();
+            for (const d of data) {
+                const card = document.createElement("article");
+                card.className = "panel";
+                const h = document.createElement("h2");
+                h.textContent = d.version;
+                const desc = document.createElement("p");
+                desc.textContent =
+                    "Publication " +
+                    d.publicationDate +
+                    " · " +
+                    d.total.toLocaleString() +
+                    " geographic records";
+                const info = document.createElement("p");
+                info.className = "status";
+                info.textContent = "Source SHA-256 " + d.sourceSha256;
+                const links = document.createElement("div");
+                links.className = "actions";
+                function link(label: string, url: string) {
+                    const a = document.createElement("a");
+                    a.textContent = label;
+                    a.href = url;
+                    a.className = "btn alt";
+                    links.append(a);
+                }
+                if (d.downloads)
+                    for (const ext of ["json", "csv", "sqlite"])
+                        link(ext.toUpperCase() + " ↓", apiUrl("downloads/" + d.version + "/" + ext).href);
+                link("Changelog", apiUrl("datasets/" + d.version + "/changes").href);
+                link("PSA source ↗", d.sourceUrl);
+                card.append(h, desc, info, links);
+                el.append(card);
+            }
+            if (!data.length) el.textContent = "No published datasets.";
+        } catch {
+            el.textContent = "Dataset catalog unavailable. Check the API connection and reload.";
+        }
+    </script>
+</Shell>

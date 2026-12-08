@@ -1,0 +1,109 @@
+---
+import "@fontsource/dm-sans/400.css";
+import "@fontsource/dm-sans/500.css";
+import "@fontsource/dm-sans/600.css";
+import "@fontsource/dm-sans/700.css";
+import "@fontsource/ibm-plex-mono/400.css";
+import "../styles/site.css";
+import { apiBase } from "../lib/client";
+const { title, section = "" } = Astro.props;
+const repo = import.meta.env.PUBLIC_REPOSITORY_URL;
+const reference = apiBase.replace(/\/api\/v1$/, "") + "/reference/";
+const nav = [
+    ["Documentation", "/guides/getting-started/"],
+    ["API Reference", reference],
+    ["Playground", "/playground/"],
+    ["Datasets", "/datasets/"],
+];
+---
+
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta
+            name="description"
+            content="Explore Philippine regions, provinces, cities and barangays with OpenGeoPH, an independent open-source PSGC API."
+        />
+        <title>{title} · OpenGeoPH</title>
+        <link rel="icon" href="/favicon.svg" />
+        <script is:inline>
+            try {
+                document.documentElement.dataset.theme =
+                    localStorage.getItem("opengeoph-theme") ||
+                    (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+            } catch {}
+        </script>
+    </head>
+    <body>
+        <a class="skip" href="#main">
+            Skip to content
+        </a>
+        <header>
+            <div class="bar wrap">
+                <a class="wordmark" href="/" aria-label="OpenGeoPH home">
+                    <span class="mark">
+                        <i></i>
+                        <i></i>
+                        <i></i>
+                    </span>
+                    OpenGeo<span class="brand-ph">PH</span>
+                </a>
+                <nav aria-label="Main">
+                    {nav.map(([name, url]) => (
+                        <a href={url} aria-current={section === name ? "page" : undefined}>
+                            {name}
+                        </a>
+                    ))}
+                </nav>
+                <div class="tools">
+                    {repo && (
+                        <a class="repo" href={repo}>
+                            GitHub ↗
+                        </a>
+                    )}
+                    <button
+                        id="theme"
+                        class="theme"
+                        aria-label="Switch color theme"
+                        title="Switch color theme"
+                    >
+                        ☼
+                    </button>
+                </div>
+            </div>
+        </header>
+        <main id="main">
+            <slot />
+        </main>
+        <footer>
+            <div class="wrap footer">
+                <div>
+                    <a class="wordmark" href="/">
+                        OpenGeo<span class="brand-ph">PH</span>
+                    </a>
+                    <p>Independent open-source project. OpenGeoPH is not an official PSA service.</p>
+                    <p>Geographic data from the Philippine Statistics Authority.</p>
+                </div>
+                <div>
+                    <a href="/guides/getting-started/">Documentation</a>
+                    <a href={reference}>API reference</a>
+                    <a href="/datasets/">Dataset information</a>
+                </div>
+                <div>
+                    <a href="/guides/contributing/">Contributing</a>
+                    <a href="/license/">MIT source license</a>
+                    {repo && <a href={repo}>GitHub repository ↗</a>}
+                </div>
+            </div>
+        </footer>
+        <script>
+            document.querySelector("#theme")?.addEventListener("click", () => {
+                const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+                document.documentElement.dataset.theme = theme;
+                localStorage.setItem("opengeoph-theme", theme);
+            });
+        </script>
+    </body>
+</html>

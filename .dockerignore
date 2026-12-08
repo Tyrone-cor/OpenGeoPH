@@ -1,0 +1,8 @@
+.git
+.tooling
+.env
+**/node_modules
+**/.astro
+**/dist
+data
+coverage

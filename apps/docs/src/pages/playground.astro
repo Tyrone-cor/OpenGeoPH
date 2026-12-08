@@ -1,0 +1,61 @@
+---
+import Shell from "../layouts/Shell.astro";
+import { languages } from "../lib/client";
+---
+
+<Shell title="API playground" section="Playground">
+    <div class="wrap page">
+        <div class="eyebrow">Developer tools</div>
+        <h1>API playground</h1>
+        <p class="lead">Send a request, inspect the response, and copy a working example.</p>
+        <div class="workbench">
+            <form id="request-form" class="panel form">
+                <label for="endpoint">Endpoint</label>
+                <select id="endpoint" required>
+                    <option value="">Loading endpoints…</option>
+                </select>
+                <div id="parameters"></div>
+                <div class="actions">
+                    <button type="submit" class="action" id="run" disabled>
+                        Send request →
+                    </button>
+                </div>
+                <p class="status" id="url"></p>
+                <button id="copy-url" class="minor" type="button">
+                    Copy URL
+                </button>
+            </form>
+            <div class="panel">
+                <div class="inline">
+                    <h2>Response</h2>
+                    <button class="minor" id="copy-result">
+                        Copy JSON
+                    </button>
+                </div>
+                <p class="status" id="status" role="status">
+                    Choose an endpoint and send a request.
+                </p>
+                <pre class="output" id="body">No response yet.</pre>
+                <details>
+                    <summary>Response headers</summary>
+                    <pre id="headers" class="output"></pre>
+                </details>
+            </div>
+        </div>
+        <section class="section">
+            <h2>Request example</h2>
+            <div class="tabs">
+                {languages.map((l, i) => (
+                    <button data-language={l} aria-pressed={i === 0}>
+                        {l}
+                    </button>
+                ))}
+            </div>
+            <pre id="snippet" class="output"></pre>
+            <button id="copy-code" class="minor">
+                Copy code
+            </button>
+        </section>
+    </div>
+    <script src="../lib/playground.ts"></script>
+</Shell>

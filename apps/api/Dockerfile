@@ -1,0 +1,31 @@
+FROM node:26.14.0-bookworm-slim AS base
+WORKDIR /srv
+ENV PNPM_HOME=/pnpm
+ENV PATH=/pnpm:$PATH
+RUN npm install --global pnpm@12.26.0
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/api/package.json apps/api/
+COPY apps/docs/package.json apps/docs/
+COPY packages/database/package.json packages/database/
+COPY packages/schemas/package.json packages/schemas/
+COPY packages/sdk/package.json packages/sdk/
+
+FROM base AS build
+RUN pnpm install --frozen-lockfile --ignore-scripts
+COPY . .
+RUN pnpm build:api
+
+FROM base AS dependencies
+RUN pnpm --filter @opengeoph/api... install --prod --frozen-lockfile --ignore-scripts
+
+FROM node:26.14.0-bookworm-slim AS runtime
+WORKDIR /srv
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 DATA_DIR=/data
+COPY --from=dependencies /srv/node_modules ./node_modules
+COPY --from=dependencies /srv/apps/api ./apps/api
+COPY --from=dependencies /srv/packages ./packages
+COPY --from=build /srv/apps/api/dist ./apps/api/dist
+USER node
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=4s --start-period=15s CMD node -e "fetch('http://127.0.0.1:'+process.env.PORT+'/api/v1/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+CMD ["node", "apps/api/dist/server.js"]

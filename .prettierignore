@@ -1,0 +1,11 @@
+.tooling
+node_modules
+**/dist
+**/.astro
+data/snapshots
+data/processed
+data/metadata
+data/raw
+pnpm-lock.yaml
+packages/database/migrations
+.husky/_

@@ -24,6 +24,12 @@ curl 'http://localhost:3000/api/v1/locations/1380601000/hierarchy?datasetVersion
 
 Successful geographic reads carry a dataset version. Paginated collections return navigation links. Errors use RFC 9457 Problem Details. The [live OpenAPI specification](http://localhost:3000/openapi.json) is generated from TypeBox route schemas.
 
+### VS Code automatic startup
+
+After installing dependencies and activating a snapshot, open the repository root as a trusted VS Code workspace. The **OpenGeoPH: Start local development** task runs `pnpm dev` in a dedicated terminal when the folder opens. To start it manually in an open workspace, use **Tasks: Run Task**. Use **Tasks: Terminate Task** to stop it.
+
+On Windows the task looks for the workspace-local Node and pnpm under `.tooling` first, then uses a supported Node installation and pnpm from your `PATH`. It reuses an OpenGeoPH preview already running on the default ports.
+
 ## Architecture
 
 | Location             | Responsibility                                                                                                        |

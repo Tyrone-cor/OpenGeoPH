@@ -1,19 +1,31 @@
-name: Prepare software release
+name: Release Please
 on:
+    push:
+        branches: [main]
     workflow_dispatch:
         inputs:
             publish:
                 type: boolean
                 default: false
-                description: Create the GitHub release for a merged release PR
+                description: Publish the tag and GitHub release for a merged release PR
+
 permissions:
     contents: write
+    issues: write
     pull-requests: write
+
+concurrency:
+    group: release-please-${{ github.ref }}
+
 jobs:
     release:
+        if: github.ref == 'refs/heads/main'
         runs-on: ubuntu-latest
         steps:
-            - uses: googleapis/release-please-action@v4
+            - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
               with:
-                  release-type: node
-                  skip-github-release: ${{ !inputs.publish }}
+                  target-branch: main
+                  config-file: release-please-config.json
+                  manifest-file: .release-please-manifest.json
+                  skip-github-release: ${{ github.event_name != 'workflow_dispatch' || !inputs.publish }}
+                  skip-github-pull-request: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}

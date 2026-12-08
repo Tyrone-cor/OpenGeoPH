@@ -1,0 +1,17 @@
+{
+    "$schema": "https://raw.githubusercontent.com/googleapis/release-please/v17.6.0/schemas/config.json",
+    "bootstrap-sha": "d119e26f42ce8e5515e0e2dfd54799e2206daa0e",
+    "packages": {
+        ".": {
+            "release-type": "node",
+            "include-component-in-tag": false,
+            "extra-files": [
+                { "type": "json", "path": "apps/api/package.json", "jsonpath": "$.version" },
+                { "type": "json", "path": "apps/docs/package.json", "jsonpath": "$.version" },
+                { "type": "json", "path": "packages/database/package.json", "jsonpath": "$.version" },
+                { "type": "json", "path": "packages/schemas/package.json", "jsonpath": "$.version" },
+                { "type": "json", "path": "packages/sdk/package.json", "jsonpath": "$.version" }
+            ]
+        }
+    }
+}

@@ -9,3 +9,6 @@ data/raw
 pnpm-lock.yaml
 packages/database/migrations
 .husky/_
+
+# Release Please writes the changelog with its own Markdown formatting.
+/CHANGELOG.md

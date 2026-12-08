@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.0](https://github.com/Tyrone-cor/OpenGeoPH/compare/v0.1.0...v0.2.0) (2026-12-08)
+
+
+### Features
+
+* start OpenGeoPH automatically on VS Code workspace open ([a1f131a](https://github.com/Tyrone-cor/OpenGeoPH/commit/a1f131ab01e35e119cdec41fc1413f41d8d19f1d))
+
+
+### Bug Fixes
+
+* reserve Caddy’s static IP outside the Docker allocation range ([09fc9fe](https://github.com/Tyrone-cor/OpenGeoPH/commit/09fc9fec46a4b800daf528db00a89e259d762240))
+
 ## 0.1.0
 
 - Added a versioned PSGC workbook importer, national and regional integrity checks, snapshot activation and historical comparison.

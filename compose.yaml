@@ -51,6 +51,8 @@ networks:
         ipam:
             config:
                 - subnet: 172.30.16.0/24
+                  # Keep Caddy's trusted static address outside the dynamic pool.
+                  ip_range: 172.30.16.128/25
 volumes:
     caddy_data:
     caddy_config:

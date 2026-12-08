@@ -1,6 +1,12 @@
 .git
 .tooling
-.env
+**/.env*
+**/.npmrc
+**/.netrc
+**/*.key
+**/*.pem
+**/*.pfx
+**/*.p12
 **/node_modules
 **/.astro
 **/dist

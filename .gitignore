@@ -3,6 +3,8 @@ dist/
 .astro/
 .tooling/
 .env
+.env.*
+!.env.example
 *.log
 coverage/
 data/active.json

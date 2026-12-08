@@ -1,4 +1,7 @@
 import { beforeAll, afterAll, it, expect } from "vitest";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { folder, snapshotManifest } from "@opengeoph/database";
 import { buildApp } from "../../apps/api/src/app.ts";
 import { config } from "../../apps/api/src/config.ts";
 import { fixture } from "../fixture.ts";
@@ -89,5 +92,51 @@ it("returns retry information when limited", async () => {
         expect(r.json().status).toBe(429);
     } finally {
         await limited.close();
+    }
+});
+it("shares separate query and download budgets while keeping the global limit", async () => {
+    const limited = await buildApp(
+        config({
+            DATA_DIR: f.root,
+            LOG_LEVEL: "silent",
+            RATE_LIMIT_MAX: "5",
+            QUERY_RATE_LIMIT_MAX: "1",
+            DOWNLOAD_RATE_LIMIT_MAX: "1",
+        }),
+    );
+    try {
+        expect((await limited.inject(url + "/search?q=Fixture")).statusCode).toBe(200);
+        const query = await limited.inject(url + "/locations/0100000000/descendants");
+        expect(query.statusCode).toBe(429);
+        expect(query.headers["retry-after"]).toBeDefined();
+        expect((await limited.inject(url + "/downloads/2099-Q2/csv")).statusCode).toBe(200);
+        expect((await limited.inject(url + "/downloads/2099-Q1/json")).statusCode).toBe(429);
+        expect((await limited.inject(url + "/regions")).statusCode).toBe(200);
+        expect((await limited.inject(url + "/regions")).statusCode).toBe(429);
+    } finally {
+        await limited.close();
+    }
+});
+it("verifies every published snapshot manifest before starting when configured", async () => {
+    const isolated = fixture();
+    const manifests = join(isolated.root, "manifests");
+    const settings = config({
+        DATA_DIR: isolated.root,
+        SNAPSHOT_MANIFEST_DIR: manifests,
+        LOG_LEVEL: "silent",
+    });
+    try {
+        mkdirSync(manifests);
+        for (const version of ["2099-Q1", "2099-Q2"])
+            writeFileSync(
+                join(manifests, version + ".json"),
+                JSON.stringify(snapshotManifest(isolated.root, version)),
+            );
+        const verified = await buildApp(settings);
+        await verified.close();
+        writeFileSync(join(folder(isolated.root, "2099-Q1"), "locations.csv"), "unexpected export data\n");
+        await expect(buildApp(settings)).rejects.toThrow("Snapshot manifest mismatch for 2099-Q1");
+    } finally {
+        isolated.dispose();
     }
 });

@@ -2,6 +2,8 @@ packages:
     - apps/*
     - packages/*
 verifyDepsBeforeRun: false
+overrides:
+    "@esbuild-kit/core-utils>esbuild": "0.28.2"
 allowBuilds:
     esbuild: true
     sharp: true

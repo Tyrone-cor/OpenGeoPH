@@ -1,5 +1,6 @@
 services:
     api:
+        image: ${API_IMAGE:-opengeoph-api:local}
         build:
             context: .
             dockerfile: apps/api/Dockerfile
@@ -8,12 +9,22 @@ services:
         read_only: true
         security_opt: ["no-new-privileges:true"]
         cap_drop: [ALL]
+        cpus: ${API_CPUS:-2}
+        mem_limit: ${API_MEMORY_LIMIT:-512m}
+        pids_limit: 128
+        logging: &rotated-logs
+            driver: local
+            options:
+                max-size: "10m"
+                max-file: "3"
         environment:
             DATA_DIR: /data
             TRUST_PROXY: 172.30.16.2
             LOG_LEVEL: ${LOG_LEVEL:-info}
             RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-120}
             RATE_LIMIT_WINDOW: ${RATE_LIMIT_WINDOW:-60000}
+            QUERY_RATE_LIMIT_MAX: ${QUERY_RATE_LIMIT_MAX:-30}
+            DOWNLOAD_RATE_LIMIT_MAX: ${DOWNLOAD_RATE_LIMIT_MAX:-10}
             CORS_ORIGIN: ${CORS_ORIGIN:-*}
             DEFAULT_PAGE_SIZE: ${DEFAULT_PAGE_SIZE:-25}
             MAX_PAGE_SIZE: ${MAX_PAGE_SIZE:-500}
@@ -21,6 +32,7 @@ services:
             - ${DATA_HOST_DIR:-./data}:/data:ro
         networks: [origin]
     caddy:
+        image: ${CADDY_IMAGE:-opengeoph-caddy:local}
         build:
             context: .
             dockerfile: infrastructure/caddy/Dockerfile
@@ -32,11 +44,15 @@ services:
         read_only: true
         security_opt: ["no-new-privileges:true"]
         cap_drop: [ALL]
+        cpus: ${CADDY_CPUS:-1}
+        mem_limit: ${CADDY_MEMORY_LIMIT:-256m}
+        pids_limit: 128
+        logging: *rotated-logs
         environment:
             SITE_ADDRESS: ${SITE_ADDRESS:-:8080}
         ports:
-            - "${HTTP_PORT:-8080}:8080"
-            - "${HTTPS_PORT:-8443}:8443"
+            - "127.0.0.1:${HTTP_PORT:-8080}:8080"
+            - "127.0.0.1:${HTTPS_PORT:-8443}:8443"
         depends_on:
             api:
                 condition: service_healthy

@@ -20,8 +20,10 @@ export function config(env: NodeJS.ProcessEnv = process.env) {
         defaultSize = int("DEFAULT_PAGE_SIZE", 25, max);
     const mode = env.NODE_ENV ?? "development";
     if (!["test", "development", "production"].includes(mode)) throw Error("Invalid NODE_ENV");
+    const rate = int("RATE_LIMIT_MAX", 120, 1000000);
     return {
         root: resolve(env.DATA_DIR ?? "data"),
+        manifests: env.SNAPSHOT_MANIFEST_DIR ? resolve(env.SNAPSHOT_MANIFEST_DIR) : undefined,
         host: env.HOST ?? "0.0.0.0",
         port: int("PORT", 3000, 65535),
         level,
@@ -29,7 +31,9 @@ export function config(env: NodeJS.ProcessEnv = process.env) {
         proxy: proxy ?? false,
         max,
         defaultSize,
-        rate: int("RATE_LIMIT_MAX", 120, 1000000),
+        rate,
+        queryRate: Math.min(rate, int("QUERY_RATE_LIMIT_MAX", 30, 1000000)),
+        downloadRate: Math.min(rate, int("DOWNLOAD_RATE_LIMIT_MAX", 10, 1000000)),
         window: int("RATE_LIMIT_WINDOW", 60000, 86400000),
     };
 }

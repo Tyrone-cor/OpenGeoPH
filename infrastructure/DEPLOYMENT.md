@@ -1,29 +1,51 @@
 # Deployment
 
-Build and validate the snapshot on a workstation or staging host. Copy the complete data directory to the deployment root, or set `DATA_HOST_DIR` to the directory containing the active pointer and snapshots. The default Compose project exposes Caddy on port 8080 with the API reachable only on its internal network. Caddy and Node run as non-root users. Use a fixed image digest or promote the exact images tested by your CI runner for a reproducible deployment.
+The default Compose stack binds Caddy to `127.0.0.1:8080` for local HTTP. The API stays on the Compose network. Use the production overlay with Docker Compose 2.24.4 or later for a public deployment.
+
+## Deployment images
+
+Download `deployment-images-<commit>` from a successful **Verify OpenGeoPH** run on `main`. CI builds the Linux amd64 images, tests the HTTPS stack, and scans the same images for high and critical vulnerabilities before exporting them. The API uses a minimal Node runtime. Caddy is built from the stable release with pinned dependency fixes and packaged with Alpine security updates. Set the `PUBLIC_SITE_URL` repository variable before the build if you want a sitemap for your hostname.
+
+From the downloaded artifact directory, verify and load both images on the deployment host.
+
+```sh
+sha256sum -c SHA256SUMS && docker image load -i api.tar && docker image load -i caddy.tar
+```
+
+## Dataset manifests
+
+Prepare the data directory with an active pointer and published snapshots. For every published quarter, copy `<version>.json` from `manifests/` in the trusted `dataset-review` artifact into a separately managed manifest directory. If you build a dataset yourself, use the independently checked workbook digest at import and run `pnpm --silent data:manifest --version 2026-Q3` on the trusted build host. Save its output as `2026-Q3.json` in the manifest directory. Keep that directory separate from the transferred snapshot and writable only by trusted operators.
+
+Check a staged snapshot with `pnpm data:validate --version 2026-Q3 --manifest /path/to/manifests/2026-Q3.json`. Production mounts both directories read-only. Give the API's non-root user (UID `65532`) read access to the files and traverse access to their directories. The API checks every published snapshot's metadata, SQLite file, and enabled CSV and JSON exports against its manifest before startup. Treat published files as immutable. Stage new datasets or regenerate exports on the trusted build host, then install the verified files and manifest before restarting. Maintain the activation pointer and comparison reports as operator-managed files.
 
 ## Public HTTPS
 
-Set `SITE_ADDRESS` to your actual domain, `HTTP_PORT=80` and `HTTPS_PORT=443` in the project environment. Set `PUBLIC_SITE_URL` to the full HTTPS URL to generate the site sitemap. Point DNS at the VPS. Allow ports 80 and 443 for certificate issuance. Caddy listens on unprivileged container ports and retains certificates in its data volume. Validate issuance before enabling the Cloudflare proxy. Use Full (strict) for origin TLS. For a static-site deployment on another origin, set `PUBLIC_API_BASE_URL` and optionally `PUBLIC_REPOSITORY_URL` at website build time. Set the API's CORS allowlist to the permitted browser origins. Serve the OpenAPI endpoint and Scalar UI on the API host.
+In the checkout matching the image commit, create `.env.production` with your host settings.
+
+```dotenv
+PUBLIC_HOSTNAME=geo.example.com
+API_IMAGE=opengeoph-api:<commit>
+CADDY_IMAGE=opengeoph-caddy:<commit>
+DATA_HOST_DIR=/srv/opengeoph/data
+SNAPSHOT_MANIFEST_HOST_DIR=/srv/opengeoph/manifests
+```
+
+Point DNS at the host and allow TCP 80 and 443 for certificate issuance. Start the production stack and verify the HTTP redirect, the HTTPS certificate, and `/api/v1/ready` from a client. Caddy retains certificates in its data volume. For a separately hosted documentation site, set `PUBLIC_API_BASE_URL` at build time and configure `CORS_ORIGIN` with your permitted browser origins.
+
+```sh
+docker compose --env-file .env.production -f compose.yaml -f compose.production.yaml up -d --no-build --wait
+curl -I http://geo.example.com/
+curl --fail https://geo.example.com/api/v1/ready
+```
 
 ## Cloudflare
 
-Proxy the DNS record and configure a Cache Rule for successful GET/HEAD geographic JSON under /api/v1. Enable cache eligibility explicitly, retain the full query string and respect origin Cache-Control. Set status-code TTLs to bypass 4xx and 5xx. Bypass /health, /ready and paths whose CORS policy varies by caller unless the cache key includes Origin. The simplest public setup uses credential-free wildcard CORS. Keep version, filters, pagination and sort in the cache key. Cache immutable versioned reads longer than latest and search. Purge unversioned routes when activating or rolling back a quarter. Leave DDoS protections enabled. Apply plan-supported edge rate rules to costly routes such as search.
+Use Full (strict) for origin TLS. After validating certificate issuance, restrict origin ingress to Cloudflare's published IPv4 and IPv6 ranges and confirm renewal works with your chosen challenge method. Set `CADDY_TRUSTED_PROXIES` in `.env.production` to `trusted_proxies static` followed by the current Cloudflare CIDRs, separated by spaces. Caddy uses `CF-Connecting-IP` only for trusted peers and forwards a single client IP to the API. Keep the CIDRs current in both the firewall and Caddy. Verify that separate visitors receive independent rate budgets.
 
-The API trusts the Compose Caddy address only. With Cloudflare proxying, the default origin may see edge IPs. For per-visitor budgets, restrict origin access to Cloudflare's published ingress ranges and configure Caddy's global `servers` block with `trusted_proxies static` followed by current Cloudflare CIDRs, `trusted_proxies_strict`, and `client_ip_headers CF-Connecting-IP`. Set `header_up X-Forwarded-For {client_ip}` on the reverse proxy. Keep the edge ranges current. Direct requests must never be able to supply a trusted client identity. Per-process rate budgets reset when the API restarts.
-
-[Cloudflare cache rules](https://developers.cloudflare.com/cache/how-to/cache-rules/) · [Cloudflare IP ranges](https://www.cloudflare.com/ips/) · [Caddy proxy configuration](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
+Apply edge rate rules to `/api/v1/search`, hierarchy queries, and `/api/v1/downloads/*`. Configure caching for successful GET and HEAD geographic JSON under `/api/v1`, preserve the full query string, and honor origin `Cache-Control`. Bypass health and readiness checks and responses with errors. If CORS varies by caller, bypass caching for those paths or include `Origin` in the cache key. Purge unversioned routes after activation or rollback. [Cache rules](https://developers.cloudflare.com/cache/how-to/cache-rules/) · [Cloudflare IP ranges](https://www.cloudflare.com/ips/) · [Origin protection](https://developers.cloudflare.com/fundamentals/security/protect-your-origin-server/)
 
 ## Operations
 
-```sh
-docker compose up -d --build
-docker compose ps
-docker compose logs -f api
-docker compose restart api
-docker compose down
-```
+Compose caps container CPU, memory, processes, and retained log size. Tune CPU and memory with `API_CPUS`, `API_MEMORY_LIMIT`, `CADDY_CPUS`, and `CADDY_MEMORY_LIMIT` using your staging measurements. The API defaults to 120 requests per IP per minute. Within that budget, search, recursive hierarchy, and change reports share 30 requests, and bulk downloads share 10. Adjust those limits with `RATE_LIMIT_MAX`, `RATE_LIMIT_WINDOW`, `QUERY_RATE_LIMIT_MAX`, and `DOWNLOAD_RATE_LIMIT_MAX`. These in-memory budgets reset when the process restarts.
 
-Check `/api/v1/health` for liveness and `/api/v1/ready` for snapshot availability. Alert on persistent non-200 responses. Correlate a reported request ID with Fastify's structured logs. Logs include method, path, status and response time. Use container log rotation appropriate to disk capacity.
-
-The dataset workflow stages review artifacts. It does not activate a release. After human review, import or restore the candidate directory, activate explicitly and restart. Keep earlier quarters for pinned requests and rollback. A `/datasets/:version/changes` array is empty until comparison reports exist. With no active dataset the API fails at startup.
+Monitor `/api/v1/health` and `/api/v1/ready`, and correlate errors with Fastify's request IDs. Use the same production Compose arguments for `ps`, `logs -f api`, and `down`. Activate reviewed datasets explicitly and restart the API. Keep earlier published quarters and their manifests for pinned requests and rollback.

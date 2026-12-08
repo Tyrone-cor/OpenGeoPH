@@ -16,9 +16,28 @@ ARG PUBLIC_API_BASE_URL=/api/v1
 ARG PUBLIC_REPOSITORY_URL
 ARG PUBLIC_SITE_URL
 RUN pnpm build:docs
-FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
-RUN addgroup -S web && adduser -S -G web web && chown -R web:web /data /config
+
+FROM golang:1.27.4-trixie@sha256:0265811751813d84b20ece57dc7af6c2f9832595c5e8dc3d138f05aca9f9bf28 AS caddy-build
+WORKDIR /build
+ENV CGO_ENABLED=0 GOTOOLCHAIN=local
+# Keep the stable Caddy release and apply the dependency fixes from caddyserver/caddy#8368.
+RUN go mod init opengeoph/caddy \
+    && go get github.com/caddyserver/caddy/v2/cmd/caddy@v2.11.9 \
+        github.com/smallstep/certificates@v0.30.3-0.20261105213751-6d5a251fbe01 \
+        github.com/go-jose/go-jose/v4@v4.1.9 golang.org/x/net@v0.62.0 \
+    && go build -trimpath -ldflags '-X github.com/caddyserver/caddy/v2.CustomVersion=v2.11.9+opengeoph' \
+        -o /caddy github.com/caddyserver/caddy/v2/cmd/caddy
+
+FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+ENV XDG_DATA_HOME=/data XDG_CONFIG_HOME=/config
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates mailcap \
+    && addgroup -S web && adduser -S -G web web \
+    && mkdir -p /data /config && chown web:web /data /config
+WORKDIR /srv
+COPY --from=caddy-build /caddy /usr/bin/caddy
 COPY --from=build /srv/apps/docs/dist /srv
 COPY infrastructure/caddy/Caddyfile /etc/caddy/Caddyfile
 USER web
+EXPOSE 8080 8443
 HEALTHCHECK --interval=30s --timeout=4s CMD wget -q -O /dev/null http://127.0.0.1:8090/health || exit 1
+CMD ["/usr/bin/caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]

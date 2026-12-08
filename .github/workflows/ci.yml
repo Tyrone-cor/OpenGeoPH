@@ -49,13 +49,17 @@ jobs:
                   mkdir deployment-images "$RUNNER_TEMP/trivy-cache"
                   docker image save -o deployment-images/api.tar "$API_IMAGE"
                   docker image save -o deployment-images/caddy.tar "$CADDY_IMAGE"
+                  scan_failed=0
                   for service in api caddy; do
-                      docker run --rm \
+                      if ! docker run --rm \
                           -v "$PWD/deployment-images:/images:ro" \
                           -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" \
                           aquasec/trivy:0.76.0@sha256:2416d1f74045b57274df1a340eee6b510cacd73c66a6ccb8da092b117eb7d222 \
-                          image --input "/images/$service.tar" --scanners vuln --severity HIGH,CRITICAL --exit-code 1
+                          image --input "/images/$service.tar" --scanners vuln --severity HIGH,CRITICAL --exit-code 1; then
+                          scan_failed=1
+                      fi
                   done
+                  test "$scan_failed" -eq 0
                   (cd deployment-images && sha256sum api.tar caddy.tar > SHA256SUMS)
             - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
               if: github.event_name == 'push' && github.ref == 'refs/heads/main'

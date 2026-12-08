@@ -4,7 +4,7 @@ The default Compose stack binds Caddy to `127.0.0.1:8080` for local HTTP. The AP
 
 ## Deployment images
 
-Download `deployment-images-<commit>` from a successful **Verify OpenGeoPH** run on `main`. CI builds the Linux amd64 images, tests the HTTPS stack, and scans the same images for high and critical vulnerabilities before exporting them. Set the `PUBLIC_SITE_URL` repository variable before the build if you want a sitemap for your hostname.
+Download `deployment-images-<commit>` from a successful **Verify OpenGeoPH** run on `main`. CI builds the Linux amd64 images, tests the HTTPS stack, and scans the same images for high and critical vulnerabilities before exporting them. The API uses a minimal Node runtime. Caddy is built from the stable release with pinned dependency fixes and packaged with Alpine security updates. Set the `PUBLIC_SITE_URL` repository variable before the build if you want a sitemap for your hostname.
 
 From the downloaded artifact directory, verify and load both images on the deployment host.
 
@@ -16,7 +16,7 @@ sha256sum -c SHA256SUMS && docker image load -i api.tar && docker image load -i 
 
 Prepare the data directory with an active pointer and published snapshots. For every published quarter, copy `<version>.json` from `manifests/` in the trusted `dataset-review` artifact into a separately managed manifest directory. If you build a dataset yourself, use the independently checked workbook digest at import and run `pnpm --silent data:manifest --version 2026-Q3` on the trusted build host. Save its output as `2026-Q3.json` in the manifest directory. Keep that directory separate from the transferred snapshot and writable only by trusted operators.
 
-Check a staged snapshot with `pnpm data:validate --version 2026-Q3 --manifest /path/to/manifests/2026-Q3.json`. Production mounts both directories read-only. The API checks every published snapshot's metadata, SQLite file, and enabled CSV and JSON exports against its manifest before startup. Treat published files as immutable. Stage new datasets or regenerate exports on the trusted build host, then install the verified files and manifest before restarting. Maintain the activation pointer and comparison reports as operator-managed files.
+Check a staged snapshot with `pnpm data:validate --version 2026-Q3 --manifest /path/to/manifests/2026-Q3.json`. Production mounts both directories read-only. Give the API's non-root user (UID `65532`) read access to the files and traverse access to their directories. The API checks every published snapshot's metadata, SQLite file, and enabled CSV and JSON exports against its manifest before startup. Treat published files as immutable. Stage new datasets or regenerate exports on the trusted build host, then install the verified files and manifest before restarting. Maintain the activation pointer and comparison reports as operator-managed files.
 
 ## Public HTTPS
 

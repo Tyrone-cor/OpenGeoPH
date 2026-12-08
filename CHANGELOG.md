@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.1](https://github.com/Tyrone-cor/OpenGeoPH/compare/v0.2.0...v0.2.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* harden production deployment and verify dataset snapshots ([1c8c869](https://github.com/Tyrone-cor/OpenGeoPH/commit/1c8c8690a68d9cc1ed30c4249288e603ec02b1f3))
+* harden production deployment and verify dataset snapshots ([e21ada3](https://github.com/Tyrone-cor/OpenGeoPH/commit/e21ada3358137fdc37dae9c4f39ccd3d341b43f9))
+* patch API and Caddy container vulnerabilities ([0c48cd1](https://github.com/Tyrone-cor/OpenGeoPH/commit/0c48cd16f5b17fecb1bb2b053ed4a6b066004b62))
+
 ## [0.2.0](https://github.com/Tyrone-cor/OpenGeoPH/compare/v0.1.0...v0.2.0) (2026-12-08)
 
 

@@ -29,6 +29,7 @@
         "db:migrate": "tsx --env-file-if-exists=.env scripts/data.ts migrate",
         "data:import": "tsx --env-file-if-exists=.env scripts/data.ts import",
         "data:validate": "tsx --env-file-if-exists=.env scripts/data.ts validate",
+        "data:manifest": "tsx --env-file-if-exists=.env scripts/data.ts manifest",
         "data:activate": "tsx --env-file-if-exists=.env scripts/data.ts activate",
         "data:export": "tsx --env-file-if-exists=.env scripts/data.ts export",
         "data:compare": "tsx --env-file-if-exists=.env scripts/data.ts compare",

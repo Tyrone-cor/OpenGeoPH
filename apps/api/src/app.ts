@@ -19,6 +19,7 @@ import {
     orm,
     units,
     verifySnapshot,
+    verifySnapshotManifest,
     sha256,
     islands,
     projection,
@@ -37,6 +38,14 @@ import {
 import { config, type Config } from "./config.ts";
 import { resources, fail, pagination, list, type Query, type Scope } from "./query.ts";
 const prefix = "/api/v1";
+const costlyQueries = new Set([
+    "/search",
+    "/locations/:code/parents",
+    "/locations/:code/ancestors",
+    "/locations/:code/descendants",
+    "/locations/:code/hierarchy",
+    "/datasets/:version/changes",
+]);
 const empty = T.Object({}, { additionalProperties: false });
 const map = T.Record(T.String(), T.Integer());
 const islandSchema = T.Object({ code: T.String(), name: T.String(), sourceUrl: T.String() });
@@ -50,6 +59,7 @@ export async function buildApp(settings: Config = config()) {
         logger: settings.level === "silent" ? false : { level: settings.level },
         trustProxy: settings.proxy,
         bodyLimit: 8192,
+        requestTimeout: 15000,
         ajv: { customOptions: { removeAdditional: false, coerceTypes: true } },
         routerOptions: { ignoreTrailingSlash: true },
     });
@@ -59,6 +69,9 @@ export async function buildApp(settings: Config = config()) {
     const current = active(settings.root);
     if (!enabled.includes(current.version))
         throw Error("Activate a validated snapshot before starting OpenGeoPH");
+    const manifests = settings.manifests;
+    if (manifests)
+        for (const v of enabled) verifySnapshotManifest(settings.root, v, join(manifests, v + ".json"));
     const snapshots = new Map<string, ReturnType<typeof openSnapshot>>();
     const get = (v = current.version) => {
         if (!enabled.includes(v)) fail(404, "DATASET_NOT_FOUND", "The requested dataset is unavailable.");
@@ -142,6 +155,25 @@ export async function buildApp(settings: Config = config()) {
     });
     await app.register(compress);
     await app.register(rateLimit, { max: settings.rate, timeWindow: settings.window });
+    const limitQueries = app.createRateLimit({ max: settings.queryRate });
+    const limitDownloads = app.createRateLimit({ max: settings.downloadRate });
+    app.addHook("preHandler", async (r, reply) => {
+        const path = r.routeOptions.url;
+        if (!path?.startsWith(prefix + "/")) return;
+        const resourcePath = path.slice(prefix.length);
+        const isDownload = resourcePath.startsWith("/downloads/:version/");
+        if (!isDownload && !costlyQueries.has(resourcePath)) return;
+        const limit = isDownload ? limitDownloads : limitQueries;
+        const result = await limit(r);
+        if (!result.isAllowed && result.isExceeded) {
+            reply
+                .header("x-ratelimit-limit", result.max)
+                .header("x-ratelimit-remaining", 0)
+                .header("x-ratelimit-reset", result.ttlInSeconds)
+                .header("retry-after", result.ttlInSeconds);
+            fail(429, "RATE_LIMITED", "The rate limit for this resource was exceeded.");
+        }
+    });
     await app.register(swagger, {
         openapi: {
             openapi: "3.1.0",

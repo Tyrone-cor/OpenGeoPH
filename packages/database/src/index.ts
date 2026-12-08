@@ -2,6 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { resolve, join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { drizzle } from "drizzle-orm/sqlite-proxy";
 import { getTableColumns } from "drizzle-orm";
 import { units, type Kind } from "./schema.ts";
@@ -47,6 +48,18 @@ export interface Metadata {
 }
 export function metadata(root: string, v: string): Metadata {
     return JSON.parse(readFileSync(join(folder(root, v), "metadata.json"), "utf8"));
+}
+export function snapshotManifest(root: string, v: string) {
+    const dir = folder(root, v);
+    const names = ["metadata.json", "locations.sqlite"];
+    if (metadata(root, v).downloads) names.push("locations.csv", "locations.json");
+    const files = Object.fromEntries(names.map((name) => [name, sha256(readFileSync(join(dir, name)))]));
+    return { version: v, files };
+}
+export function verifySnapshotManifest(root: string, v: string, manifestFile: string) {
+    const expected: unknown = JSON.parse(readFileSync(manifestFile, "utf8"));
+    if (!isDeepStrictEqual(expected, snapshotManifest(root, v)))
+        throw Error("Snapshot manifest mismatch for " + v);
 }
 export function active(root: string): { version: string; activatedAt: string } {
     return JSON.parse(readFileSync(join(root, "active.json"), "utf8"));

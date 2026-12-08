@@ -1,0 +1,24 @@
+services:
+    api:
+        image: ${API_IMAGE:?Set the verified API image reference}
+        build: !reset null
+        pull_policy: never
+        environment:
+            SNAPSHOT_MANIFEST_DIR: /manifests
+        volumes:
+            - type: bind
+              source: ${SNAPSHOT_MANIFEST_HOST_DIR:?Set the trusted snapshot manifest directory}
+              target: /manifests
+              read_only: true
+              bind:
+                  create_host_path: false
+    caddy:
+        image: ${CADDY_IMAGE:?Set the verified Caddy image reference}
+        build: !reset null
+        pull_policy: never
+        environment:
+            SITE_ADDRESS: https://${PUBLIC_HOSTNAME:?Set the production hostname}
+            CADDY_TRUSTED_PROXIES: ${CADDY_TRUSTED_PROXIES:-}
+        ports: !override
+            - "${PUBLIC_BIND_ADDRESS:-0.0.0.0}:${HTTP_PORT:-80}:8080"
+            - "${PUBLIC_BIND_ADDRESS:-0.0.0.0}:${HTTPS_PORT:-443}:8443"

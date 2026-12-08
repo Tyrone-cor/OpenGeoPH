@@ -105,7 +105,7 @@ docker compose logs -f
 docker compose down
 ```
 
-Open port 8080 for the default HTTP site. The API container reads the host data mount in read-only mode. Configure a hostname, HTTPS, Cloudflare and trusted client IP forwarding using the [deployment guide](infrastructure/DEPLOYMENT.md).
+Open `http://127.0.0.1:8080` for the local HTTP site. The API reads the host dataset mount in read-only mode. For a public deployment, use the production overlay with HTTPS, scanned CI images, and trusted dataset manifests. [Deployment guide](infrastructure/DEPLOYMENT.md)
 
 ## Contributing and licensing
 

@@ -8,23 +8,58 @@ permissions:
 jobs:
     check:
         runs-on: ubuntu-latest
+        env:
+            API_IMAGE: opengeoph-api:${{ github.sha }}
+            CADDY_IMAGE: opengeoph-caddy:${{ github.sha }}
+            PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL }}
+            PUBLIC_REPOSITORY_URL: ${{ vars.PUBLIC_REPOSITORY_URL }}
         steps:
-            - uses: actions/checkout@v4
-            - uses: actions/setup-node@v4
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
               with:
                   node-version: 26.14.0
             - run: npm install -g pnpm@12.26.0
             - run: pnpm install --frozen-lockfile
             - run: pnpm check
+            - run: pnpm audit --audit-level moderate
             - run: docker compose build
             - run: docker compose run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile
-            - name: Test the container stack using an isolated synthetic snapshot
+            - name: Test the production stack with HTTPS and trusted synthetic snapshot manifests
               run: |
                   DATA_HOST_DIR="$(pnpm exec tsx --eval 'import { fixture } from "./tests/fixture.ts"; console.log(fixture().root)')"
-                  chmod 755 "$DATA_HOST_DIR"
-                  export DATA_HOST_DIR
+                  SNAPSHOT_MANIFEST_HOST_DIR="$(mktemp -d)"
+                  chmod 755 "$DATA_HOST_DIR" "$SNAPSHOT_MANIFEST_HOST_DIR"
+                  for version in 2099-Q1 2099-Q2; do
+                      pnpm --silent data:manifest --data-dir "$DATA_HOST_DIR" --version "$version" > "$SNAPSHOT_MANIFEST_HOST_DIR/$version.json"
+                  done
+                  export DATA_HOST_DIR SNAPSHOT_MANIFEST_HOST_DIR
+                  export COMPOSE_FILE=compose.yaml:compose.production.yaml
+                  export PUBLIC_HOSTNAME=localhost PUBLIC_BIND_ADDRESS=127.0.0.1 HTTP_PORT=18080 HTTPS_PORT=18443
                   trap 'docker compose down -v' EXIT
                   docker compose up -d --no-build --wait --wait-timeout 90
-                  curl --fail --silent --show-error http://localhost:8080/api/v1/ready
-                  curl --fail --silent --show-error 'http://localhost:8080/api/v1/regions?limit=1' | grep -F 'Fixture Region'
-                  curl --fail --silent --show-error http://localhost:8080/ | grep -F 'Philippine geographic data'
+                  test "$(curl --silent --show-error -o /dev/null -w '%{redirect_url}' http://localhost:18080/api/v1/ready)" = 'https://localhost/api/v1/ready'
+                  docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt "$RUNNER_TEMP/caddy-root.crt"
+                  curl --cacert "$RUNNER_TEMP/caddy-root.crt" --fail --silent --show-error https://localhost:18443/api/v1/ready
+                  curl --cacert "$RUNNER_TEMP/caddy-root.crt" --fail --silent --show-error 'https://localhost:18443/api/v1/regions?limit=1' | grep -F 'Fixture Region'
+                  curl --cacert "$RUNNER_TEMP/caddy-root.crt" --fail --silent --show-error https://localhost:18443/ | grep -F 'Philippine geographic data'
+            - name: Scan the exact images tested above
+              run: |
+                  mkdir deployment-images "$RUNNER_TEMP/trivy-cache"
+                  docker image save -o deployment-images/api.tar "$API_IMAGE"
+                  docker image save -o deployment-images/caddy.tar "$CADDY_IMAGE"
+                  for service in api caddy; do
+                      docker run --rm \
+                          -v "$PWD/deployment-images:/images:ro" \
+                          -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" \
+                          aquasec/trivy:0.76.0@sha256:2416d1f74045b57274df1a340eee6b510cacd73c66a6ccb8da092b117eb7d222 \
+                          image --input "/images/$service.tar" --scanners vuln --severity HIGH,CRITICAL --exit-code 1
+                  done
+                  (cd deployment-images && sha256sum api.tar caddy.tar > SHA256SUMS)
+            - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+              if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+              with:
+                  name: deployment-images-${{ github.sha }}
+                  path: deployment-images/
+                  if-no-files-found: error

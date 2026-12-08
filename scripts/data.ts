@@ -2,7 +2,7 @@ import { parseArgs } from "node:util";
 import { resolve, join } from "node:path";
 import { mkdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { verifySnapshot } from "@opengeoph/database";
+import { snapshotManifest, verifySnapshot, verifySnapshotManifest } from "@opengeoph/database";
 import { activate, compare, defaultVersion, exportVersion, importWorkbook, migrate } from "./snapshot.ts";
 const [command, ...args] = process.argv.slice(2);
 const { values } = parseArgs({
@@ -13,6 +13,7 @@ const { values } = parseArgs({
         from: { type: "string" },
         to: { type: "string" },
         sha256: { type: "string" },
+        manifest: { type: "string" },
         "data-dir": { type: "string" },
     },
 });
@@ -31,7 +32,12 @@ async function run() {
                 values.sha256,
             );
         case "validate":
-            return verifySnapshot(root, values.version ?? defaultVersion(root));
+        case "manifest": {
+            const version = values.version ?? defaultVersion(root);
+            if (values.manifest) verifySnapshotManifest(root, version, values.manifest);
+            const meta = verifySnapshot(root, version);
+            return command === "manifest" ? snapshotManifest(root, version) : meta;
+        }
         case "activate":
             return activate(root, need(values.version, "version"));
         case "export":
